@@ -53,6 +53,86 @@ Colonnes utilisées : `subject`, `body`, `answer`, `type`, `queue`, `priority`, 
 
 FastAPI + Pydantic v2 · Qdrant · PostgreSQL 16 (historique et DTO) · LlamaIndex (ou LangChain) · reranker cross-encoder · LLM par API (ou vLLM) · Ragas + Langfuse · Next.js (React) avec SSE · Docker Compose · GitHub Actions (ruff + pytest).
 
-## 
+## Benchmark du chunking et de la recherche
 
-## 
+### Chemin d'une requête dans le benchmark
+
+Question, puis étage 1 (dense jina-v2-base-de + BM25, fusion RRF dans Qdrant, 30 candidats), puis étage 2 (reranker bge-reranker-v2-m3 sur 20 candidats), puis top 3 tickets. Les chunks sont regroupés par `ticket_id` avant de garder le top 3. Un filtre sur `queue`, `type`, `priority` est appliqué pendant la recherche.
+
+Qdrant 1.20.2 : chaque collection contient un vecteur dense nommé `dense` (768 dimensions) et un vecteur sparse nommé `bm25`, dans la même collection. Cela confirme le point « à confirmer » de la section Retrieval.
+
+### Effectifs
+
+| Étape | Tickets |
+|---|---|
+| Dataset brut | 61 765 |
+| Après nettoyage (`clean_data.py`) | 40 280 (23 769 en, 16 511 de) |
+| Indexés pour le benchmark (mêmes tickets dans les 3 collections) | 5 000 |
+
+### Les trois collections comparées
+
+| Collection | Ce qui est indexé | Points |
+|---|---|---|
+| `tickets_full` | sujet + corps + réponse, ticket entier | 5 000 |
+| `tickets_body` | sujet + corps, ticket entier (réponse dans le payload) | 5 000 |
+| `tickets_rec512` | sujet + corps découpé en 512 caractères, chevauchement 64 (`chunking.py`) | 8 311 |
+
+### Résultats : Hit@3 sur 50 questions
+
+Questions : 15 identifiants, 20 paraphrases, 15 filtres (`eval/questions.jsonl`).
+
+| Chunking | Sparse | Dense | Hybride | Hybride + reranker | Points |
+|---|---|---|---|---|---|
+| Ticket entier | 74 % | 80 % | 86 % | 94 % | 5 000 |
+| Sujet + corps | 74 % | 84 % | 84 % | 94 % | 5 000 |
+| Récursif 512/64 | 74 % | 88 % | 90 % | **96 %** | 8 311 |
+
+MRR (même ordre de colonnes) : ticket entier 0,72 / 0,74 / 0,80 / 0,88 ; sujet + corps 0,72 / 0,75 / 0,79 / 0,88 ; récursif 0,73 / 0,81 / 0,82 / 0,87.
+
+Hit@3 par groupe de questions, avec hybride + reranker :
+
+| Chunking | Identifiants | Paraphrases | Filtres |
+|---|---|---|---|
+| Ticket entier | 100 % | 85 % | 100 % |
+| Sujet + corps | 100 % | 85 % | 100 % |
+| Récursif 512/64 | 100 % | 90 % | 100 % |
+
+### Lecture des résultats
+
+- La meilleure configuration est **hybride + reranker** pour les trois chunkings (94 à 96 %).
+- Le BM25 seul échoue sur les paraphrases (mots différents) ; le dense seul échoue parfois sur les identifiants ; l'hybride les combine, le reranker remet le bon ticket en tête.
+- Les trois chunkings sont **équivalents sur ces tickets** : l'écart (une question sur 50) est inférieur à la marge d'erreur (environ ±6 points).
+- Les trois échecs (q20, q24, q25) sont les mêmes dans les trois collections : tickets presque identiques dans le dataset (sécurité des données médicales) et questions en anglais sur des tickets allemands.
+
+### Décision (proposition, à confirmer par l'équipe)
+
+Chunking **récursif 512/64** (`tickets_rec512`) avec recherche **hybride + reranker**. Raison : meilleur score, aucun inconvénient mesuré, et compatible avec les documents longs (procédures). Pour changer de choix, modifier la seule ligne `CHOSEN_STRATEGY` dans `scripts/common.py`.
+
+### Écarts avec la fiche de cadrage ci-dessus
+
+- Le nettoyage conserve l'anglais et l'allemand (40 280 tickets), pas seulement `language=en`. La valeur de \[N\] est donc 40 280 ; \[N\_index\] est 5 000 pour le benchmark.
+- Le jeu de test n'est pas mis de côté : les 50 questions sont reformulées à partir de tickets qui restent dans l'index (option A du plan de travail), car un ticket hors index ne peut pas apparaître dans le top 3. Les tickets hors index serviront aux tests de génération (fidélité, abstention) à la séance 3.
+- « Un ticket = un chunk » n'est plus la seule règle : le benchmark compare trois collections, et la proposition retient le découpage récursif 512/64 de sujet + corps, la réponse restant dans le payload.
+
+### Limites
+
+- 5 000 tickets sur 40 280 sont indexés ; avec l'index complet, les scores peuvent baisser.
+- Les questions sont écrites à partir de tickets indexés, donc plus faciles que de vraies questions d'agents.
+- Le reranker prend 10 à 30 s par question sur processeur ; les latences mesurées ne sont pas comparables entre stratégies.
+- Ragas (fidélité des réponses générées) sera ajouté à la séance 3, quand le LLM sera branché.
+
+### Reproduire
+
+```
+docker compose up -d
+python scripts/download_data.py
+python scripts/clean_data.py
+python scripts/ingest_hybrid.py --strategy body --limit 5000 --recreate
+python scripts/ingest_hybrid.py --strategy full --limit 5000 --recreate
+python scripts/ingest_hybrid.py --strategy rec512 --limit 5000 --recreate
+python scripts/check_questions.py
+python scripts/benchmark_chunking.py
+python -m pytest tests -v
+```
+
+Les résultats sont écrits dans `eval/results/` (`chunking_benchmark.csv`, `chunking_details.csv`, `chunking_benchmark.md`). Optionnel : ajouter `FASTEMBED_CACHE_PATH=<dossier>` dans `.env` pour stocker les modèles ailleurs que sur le disque système.

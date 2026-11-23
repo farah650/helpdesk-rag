@@ -1,7 +1,10 @@
 datasets
 pandas
 pyarrow
-langchain-text-splitters 
-qdrant-client 
+langchain-text-splitters
+qdrant-client
 sentence-transformers
 python-dotenv
+fastembed
+tqdm
+pytest
