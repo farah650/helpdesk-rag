@@ -133,6 +133,7 @@ python scripts/ingest_hybrid.py --strategy rec512 --limit 5000 --recreate
 python scripts/check_questions.py
 python scripts/benchmark_chunking.py
 python -m pytest tests -v
+python scripts/test_rag.py
 ```
 
 Les résultats sont écrits dans `eval/results/` (`chunking_benchmark.csv`, `chunking_details.csv`, `chunking_benchmark.md`). Optionnel : ajouter `FASTEMBED_CACHE_PATH=<dossier>` dans `.env` pour stocker les modèles ailleurs que sur le disque système.
