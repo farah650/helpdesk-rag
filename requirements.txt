@@ -8,3 +8,5 @@ python-dotenv
 fastembed
 tqdm
 pytest
+ollama>=0.4.4   # LLM local
+pydantic>=2

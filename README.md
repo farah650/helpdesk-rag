@@ -134,6 +134,20 @@ python scripts/check_questions.py
 python scripts/benchmark_chunking.py
 python -m pytest tests -v
 python scripts/test_rag.py
+
+
+
 ```
 
 Les résultats sont écrits dans `eval/results/` (`chunking_benchmark.csv`, `chunking_details.csv`, `chunking_benchmark.md`). Optionnel : ajouter `FASTEMBED_CACHE_PATH=<dossier>` dans `.env` pour stocker les modèles ailleurs que sur le disque système.
+
+## Tests du moteur RAG
+
+Configuration : `qwen2.5:3b` (Ollama), collection `tickets_rec512`, mode `hybrid` sans reranker, top 5 tickets.
+
+```
+//exemple de test:
+
+python -c "from app.services.rag_engine import answer_question as a; r = a('System Specifications for SaaS Tool', mode='hybrid'); print(r.answer, r.abstention_reason)"
+
+```
