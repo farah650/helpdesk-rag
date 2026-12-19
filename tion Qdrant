@@ -1,0 +1,29 @@
+[1mdiff --git a/.gitignore b/.gitignore[m
+[1mindex fd2494de..30a57591 100644[m
+[1m--- a/.gitignore[m
+[1m+++ b/.gitignore[m
+[36m@@ -2,4 +2,6 @@[m
+ data/raw/[m
+ data/processed/[m
+ __pycache__/[m
+[31m-.venv/[m
+\ No newline at end of file[m
+[32m+[m[32m.venv/[m
+[32m+[m[32mvenv/[m
+[32m+[m[32mtempCodeRunnerFile.py[m
+\ No newline at end of file[m
+[1mdiff --git a/requirements.txt b/requirements.txt[m
+[1mindex e1441a11..f753f516 100644[m
+[1m--- a/requirements.txt[m
+[1m+++ b/requirements.txt[m
+[36m@@ -1,3 +1,7 @@[m
+ datasets[m
+ pandas[m
+[31m-pyarrow[m
+\ No newline at end of file[m
+[32m+[m[32mpyarrow[m
+[32m+[m[32mlangchain-text-splitters[m[41m [m
+[32m+[m[32mqdrant-client[m[41m [m
+[32m+[m[32msentence-transformers[m
+[32m+[m[32mpython-dotenv[m
+\ No newline at end of file[m

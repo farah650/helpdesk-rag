@@ -1,0 +1,6 @@
+question,faithfulness,answer_relevancy,ticket_retrouvé
+A hospital wants to store patient records in Oracle Database,0.7142857142857143,0.8199490831859348,True
+A client uses Redis 6.2 and PostgreSQL 13 to manage sensitiv,0.8333333333333334,0.5892334379450826,True
+A healthcare customer asks how Microsoft Dynamics 365 protec,0.6,0.28639368689296346,True
+Ein Krankenhaus möchte medizinische Patientendaten in seinen,0.0,0.6074875872213371,True
+A hospital asks what safeguards are used to protect patient ,0.6666666666666666,0.0,True
